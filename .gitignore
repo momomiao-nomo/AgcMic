@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+*.log
+tools/vac471lite/
+tools/vac471lite.zip
+tools/live_probe.py
+tools/live_probe.txt
