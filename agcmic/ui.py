@@ -1,18 +1,26 @@
+import queue
 import tkinter as tk
 from tkinter import ttk
+
+from tray import TrayIcon
 
 
 def _db_to_pct(db):
     return max(0.0, min(100.0, (db + 60.0) / 60.0 * 100.0))
 
 
-def run_ui(app):
+def run_ui(app, start_minimized=False):
     root = tk.Tk()
     root.title("AgcMic · 人声自动增益")
     root.geometry("470x500")
     root.minsize(470, 500)
     root.resizable(False, False)
     root.attributes("-topmost", bool(app.cfg.get("ui_always_on_top", False)))
+
+    actions = queue.Queue()
+    tray = TrayIcon(actions)
+    tray.start()
+    visible = [not start_minimized]
 
     pad = {"padx": 14, "pady": 6}
     ttk.Label(root, text="AgcMic 人声自动增益", font=("Microsoft YaHei UI", 13, "bold")).pack(anchor="w", **pad)
@@ -89,6 +97,7 @@ def run_ui(app):
     var_btn = tk.StringVar(value="暂停")
     ttk.Button(btn_row, textvariable=var_btn, command=lambda: toggle()).pack(side="left")
     ttk.Button(btn_row, text="重新配置 Broadcast", command=lambda: app.update(auto_configure_broadcast=True)).pack(side="left", padx=8)
+    ttk.Button(btn_row, text="退出", command=lambda: do_exit()).pack(side="right")
 
     def toggle():
         if app.stream is not None:
@@ -101,27 +110,76 @@ def run_ui(app):
             except Exception as e:
                 var_status.set("启动失败: " + str(e)[:60])
 
-    def refresh():
-        t = app.telemetry
-        c_in.itemconfigure(b_in, width=int(c_in.winfo_width() * _db_to_pct(t["input_db"]) / 100.0))
-        c_out.itemconfigure(b_out, width=int(c_out.winfo_width() * _db_to_pct(t["output_db"]) / 100.0))
-        v_in.set("%.1f dB" % t["input_db"])
-        v_out.set("%.1f dB" % t["output_db"])
-        var_gain.set("当前增益: %+.1f dB" % t["gain_db"])
-        var_clip.set("削波!" if t["clipping"] else "")
-        var_bc.set("Broadcast: " + str(t["broadcast"]))
-        if app.devices:
-            var_dev.set("输入: %s\n输出: %s" % (app.devices.get("input_name", ""), app.devices.get("output_name", "")))
-        if t["error"]:
-            var_status.set("音频错误: " + t["error"][:60])
-        else:
-            var_status.set("运行中 · 强度 %d%%" % int(app.cfg.get("strength", 50)))
-        root.after(60, refresh)
+    def show_window():
+        visible[0] = True
+        root.deiconify()
+        root.lift()
+        root.attributes("-topmost", True)
+        root.after(100, lambda: root.attributes("-topmost", bool(app.cfg.get("ui_always_on_top", False))))
+        root.focus_force()
 
-    def on_close():
-        app.stop()
+    def hide_window():
+        visible[0] = False
+        root.withdraw()
+        tray.notify("AgcMic 仍在后台运行", "关闭窗口不会退出，右键托盘图标可打开或退出")
+
+    def do_exit():
+        try:
+            app.stop()
+        except Exception:
+            pass
+        try:
+            tray.stop()
+        except Exception:
+            pass
         root.destroy()
 
-    root.protocol("WM_DELETE_WINDOW", on_close)
+    def poll_actions():
+        try:
+            while True:
+                act = actions.get_nowait()
+                if act == "show":
+                    show_window()
+                elif act == "toggle":
+                    toggle()
+                elif act == "quit":
+                    do_exit()
+                    return
+        except queue.Empty:
+            pass
+        root.after(120, poll_actions)
+
+    def refresh():
+        if visible[0]:
+            t = app.telemetry
+            c_in.itemconfigure(b_in, width=int(c_in.winfo_width() * _db_to_pct(t["input_db"]) / 100.0))
+            c_out.itemconfigure(b_out, width=int(c_out.winfo_width() * _db_to_pct(t["output_db"]) / 100.0))
+            v_in.set("%.1f dB" % t["input_db"])
+            v_out.set("%.1f dB" % t["output_db"])
+            var_gain.set("当前增益: %+.1f dB" % t["gain_db"])
+            var_clip.set("削波!" if t["clipping"] else "")
+            var_bc.set("Broadcast: " + str(t["broadcast"]))
+            if app.devices:
+                var_dev.set("输入: %s\n输出: %s" % (app.devices.get("input_name", ""), app.devices.get("output_name", "")))
+            if t["error"]:
+                var_status.set("音频错误: " + t["error"][:60])
+            else:
+                var_status.set("运行中 · 强度 %d%%" % int(app.cfg.get("strength", 50)))
+            delay = 60
+        else:
+            delay = 400
+        root.after(delay, refresh)
+
+    root.protocol("WM_DELETE_WINDOW", hide_window)
+    poll_actions()
     refresh()
-    root.mainloop()
+    if start_minimized:
+        root.withdraw()
+        tray.notify("AgcMic 已在后台启动", "右键托盘图标可打开窗口或退出")
+    try:
+        root.mainloop()
+    finally:
+        try:
+            tray.stop()
+        except Exception:
+            pass

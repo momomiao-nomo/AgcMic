@@ -120,6 +120,7 @@ class AgcProcessor:
         self.last_output_db = -60.0
         self.filters = []
         self.spectral = None
+        self._idle = True
         self.apply_config(cfg)
 
     def _build_filters(self):
@@ -191,6 +192,24 @@ class AgcProcessor:
             self.last_input_db = _db(np.sqrt(np.mean(data * data)))
             self.last_output_db = self.last_input_db
             return data
+        if float(np.max(np.abs(data))) < 2e-5:
+            if not self._idle:
+                self._idle = True
+                for bank in self.filters:
+                    bank.z1 = [0.0] * len(bank.coeffs)
+                    bank.z2 = [0.0] * len(bank.coeffs)
+                if self.spectral is not None:
+                    self.spectral.in_buf = np.zeros(0, dtype=np.float32)
+                    self.spectral.out_fifo = np.zeros(0, dtype=np.float32)
+                    self.spectral.ola[:] = 0.0
+            self.speech = False
+            self.hold = 0.0
+            self.gate_env += (0.06 - self.gate_env) * 0.25
+            self.clipping = False
+            self.last_input_db = _db(np.sqrt(np.mean(data * data)))
+            self.last_output_db = -120.0
+            return np.zeros(n, dtype=np.float32)
+        self._idle = False
         block_sec = n / self.sr
 
         y = data

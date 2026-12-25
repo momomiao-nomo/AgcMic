@@ -153,13 +153,34 @@ def _fatal(title, msg):
         print(title + ": " + msg, file=sys.stderr)
 
 
+def _single_instance():
+    import ctypes
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    h = kernel32.CreateMutexW(None, False, "AgcMic_SingleInstance_v1")
+    if kernel32.GetLastError() == 183:
+        from tray import signal_show
+        signal_show()
+        return None
+    return h
+
+
 def main():
     ap = argparse.ArgumentParser(description="AgcMic 人声自动增益")
     ap.add_argument("--no-ui", action="store_true")
+    ap.add_argument("--minimized", action="store_true", help="启动后最小化到托盘")
     ap.add_argument("--config", default=None)
     ap.add_argument("--check", action="store_true", help="仅检查设备与配置")
     args = ap.parse_args()
 
+    if not args.check and not args.no_ui:
+        if _single_instance() is None:
+            return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    except Exception:
+        pass
     try:
         app = AgcMicApp(args.config)
         if args.check:
@@ -181,7 +202,7 @@ def main():
                 app.stop()
         else:
             from ui import run_ui
-            run_ui(app)
+            run_ui(app, start_minimized=args.minimized)
     except Exception as e:
         _fatal("AgcMic 启动失败", str(e))
         raise
