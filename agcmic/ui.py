@@ -12,8 +12,8 @@ def _db_to_pct(db):
 def run_ui(app, start_minimized=False):
     root = tk.Tk()
     root.title("AgcMic · 人声自动增益")
-    root.geometry("470x500")
-    root.minsize(470, 500)
+    root.geometry("470x610")
+    root.minsize(470, 610)
     root.resizable(False, False)
     root.attributes("-topmost", bool(app.cfg.get("ui_always_on_top", False)))
 
@@ -67,6 +67,40 @@ def run_ui(app, start_minimized=False):
         app.update(strength=v)
 
     scale.configure(command=on_strength)
+
+    mode_frame = ttk.Frame(root)
+    mode_frame.pack(fill="x", padx=14, pady=(6, 0))
+    ttk.Label(mode_frame, text="增益模式", font=("Microsoft YaHei UI", 10)).pack(anchor="w")
+    var_mode = tk.StringVar(value=app.cfg.get("gain_mode", "auto"))
+    ttk.Radiobutton(mode_frame, text="自动", variable=var_mode, value="auto", command=on_mode).pack(side="left", padx=(0, 8))
+    ttk.Radiobutton(mode_frame, text="手动固定增益", variable=var_mode, value="manual", command=on_mode).pack(side="left")
+
+    var_manual = tk.DoubleVar(value=float(app.cfg.get("manual_gain_db", 0.0)))
+    manual_label = tk.StringVar(value="手动增益: %+.1f dB" % var_manual.get())
+    ttk.Label(root, textvariable=manual_label, foreground="#555").pack(anchor="e", padx=14)
+    manual_scale = ttk.Scale(root, from_=-24, to=30, orient="horizontal", variable=var_manual)
+    manual_scale.pack(fill="x", padx=14)
+
+    def on_manual(_):
+        v = round(var_manual.get() * 2) / 2
+        manual_label.set("手动增益: %+.1f dB" % v)
+        app.update(manual_gain_db=v)
+
+    manual_scale.configure(command=on_manual)
+
+    def on_mode():
+        m = var_mode.get()
+        app.update(gain_mode=m)
+        if m == "manual":
+            scale.state(["disabled"])
+            manual_scale.state(["!disabled"])
+        else:
+            scale.state(["!disabled"])
+            manual_scale.state(["disabled"])
+
+    if app.cfg.get("gain_mode", "auto") == "manual":
+        scale.state(["disabled"])
+        manual_scale.state(["!disabled"])
 
     ttk.Label(root, text="预设", font=("Microsoft YaHei UI", 10)).pack(anchor="w", padx=14, pady=(8, 2))
     preset_row = ttk.Frame(root)

@@ -26,6 +26,11 @@
   "auto_configure_broadcast": true,
   "broadcast_check_interval": 5.0,
   "input_device_hint": "15- USB Audio Device",
-  "virtual_cable_preference": ["Line 1 (Virtual Audio Cable)", "CABLE "],
-  "ui_always_on_top": false
+  "virtual_cable_preference": [
+    "Line 1 (Virtual Audio Cable)",
+    "CABLE "
+  ],
+  "ui_always_on_top": false,
+  "gain_mode": "auto",
+  "manual_gain_db": 0.0
 }

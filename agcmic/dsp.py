@@ -147,10 +147,12 @@ class AgcProcessor:
         self.cfg = dict(cfg)
         s = max(0.0, min(1.0, float(cfg.get("strength", 50)) / 100.0))
         self.strength = s
-        self.enable_agc = bool(cfg.get("enable_agc", True)) and s > 0.0
+        self.gain_mode = str(cfg.get("gain_mode", "auto"))
+        self.manual_gain_db = float(cfg.get("manual_gain_db", 0.0))
+        self.enable_agc = bool(cfg.get("enable_agc", True)) and s > 0.0 and self.gain_mode != "manual"
         self.enable_hpf = bool(cfg.get("enable_hpf", True))
         self.enable_hum = bool(cfg.get("enable_hum_filter", True))
-        self.enable_compressor = bool(cfg.get("enable_compressor", True)) and s > 0.0
+        self.enable_compressor = bool(cfg.get("enable_compressor", True)) and s > 0.0 and self.gain_mode != "manual"
         self.enable_limiter = bool(cfg.get("enable_limiter", True))
         self.enable_gate = bool(cfg.get("enable_gate", True))
         self.enable_spectral = bool(cfg.get("enable_spectral_denoise", True))
@@ -245,7 +247,9 @@ class AgcProcessor:
         elif in_db < self.gate_close_db:
             self.speech = False
 
-        if self.enable_agc and self.speech:
+        if self.gain_mode == "manual":
+            self.gain_db = self.manual_gain_db
+        elif self.enable_agc and self.speech:
             error = self.target_db - in_db
             if abs(error) <= self.deadband:
                 desired = self.gain_db
