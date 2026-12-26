@@ -128,16 +128,25 @@ def _sd_devices():
     return [dict(d, index=i) for i, d in enumerate(sd.query_devices()) if d["hostapi"] in wasapi]
 
 
+def list_capture_names():
+    return sorted({d["name"] for d in _sd_devices() if d["max_input_channels"] > 0})
+
+
 def find_devices(cfg):
     devs = _sd_devices()
-    hint = cfg.get("input_device_hint", "15- USB Audio Device")
+    hint = cfg.get("input_device", "") or cfg.get("input_device_hint", "15- USB Audio Device")
     prefs = cfg.get("virtual_cable_preference", ["Line 1 (Virtual Audio Cable)", "CABLE "])
 
     physical = None
     for d in devs:
-        if d["max_input_channels"] > 0 and hint.lower() in d["name"].lower():
+        if d["max_input_channels"] > 0 and d["name"].lower() == hint.lower():
             physical = d
             break
+    if physical is None:
+        for d in devs:
+            if d["max_input_channels"] > 0 and hint.lower() in d["name"].lower():
+                physical = d
+                break
 
     render = None
     capture = None
@@ -153,7 +162,7 @@ def find_devices(cfg):
 
     if physical is None or render is None or capture is None:
         missing = []
-        if physical is None: missing.append("物理麦(" + hint + ")")
+        if physical is None: missing.append("输入设备(" + hint + "，请确认麦克风已连接)")
         if render is None: missing.append("虚拟线缆播放端")
         if capture is None: missing.append("虚拟线缆录制端")
         raise RuntimeError("缺少设备: " + ", ".join(missing))

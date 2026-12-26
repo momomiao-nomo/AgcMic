@@ -2,6 +2,7 @@ import queue
 import tkinter as tk
 from tkinter import ttk
 
+from audio import list_capture_names
 from tray import TrayIcon
 
 
@@ -26,6 +27,27 @@ def run_ui(app, start_minimized=False):
     ttk.Label(root, text="AgcMic 人声自动增益", font=("Microsoft YaHei UI", 13, "bold")).pack(anchor="w", **pad)
     var_status = tk.StringVar(value="正在启动…")
     ttk.Label(root, textvariable=var_status, foreground="#4a90d9", font=("Microsoft YaHei UI", 9)).pack(anchor="w", padx=14)
+
+    src_frame = ttk.Frame(root)
+    src_frame.pack(fill="x", padx=14, pady=(6, 0))
+    ttk.Label(src_frame, text="输入源", width=8).pack(side="left")
+    var_src = tk.StringVar(value=(app.devices.get("input_name", "") if app.devices else app.cfg.get("input_device", "")))
+    combo = ttk.Combobox(src_frame, textvariable=var_src, values=list_capture_names(), state="readonly", width=36)
+    combo.pack(side="left", fill="x", expand=True)
+
+    def on_src(_):
+        name = var_src.get()
+        cur = app.devices.get("input_name", "")
+        if not name or name == cur:
+            return
+        try:
+            app.switch_input(name)
+            var_status.set("已切换到输入源: " + name)
+        except Exception as e:
+            var_status.set("切换失败: " + str(e)[:50])
+            var_src.set(cur)
+
+    combo.bind("<<ComboboxSelected>>", on_src)
 
     def meter_row(label):
         frame = ttk.Frame(root)
@@ -193,6 +215,8 @@ def run_ui(app, start_minimized=False):
             var_gain.set("当前增益: %+.1f dB" % t["gain_db"])
             var_clip.set("削波!" if t["clipping"] else "")
             var_bc.set("Broadcast: " + str(t["broadcast"]))
+            if app.devices and var_src.get() != app.devices.get("input_name", ""):
+                var_src.set(app.devices["input_name"])
             if app.devices:
                 var_dev.set("输入: %s\n输出: %s" % (app.devices.get("input_name", ""), app.devices.get("output_name", "")))
             if t["error"]:

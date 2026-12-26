@@ -126,6 +126,9 @@ class AgcMicApp:
             self._stop_evt.wait(float(self.cfg.get("broadcast_check_interval", 5.0)))
 
     def start(self):
+        return self._open_stream()
+
+    def _open_stream(self):
         self.devices = find_devices(self.cfg)
         for ep in mm_endpoints(1):
             if ep["name"].lower() == self.devices["capture_name"].lower():
@@ -160,6 +163,12 @@ class AgcMicApp:
                 pass
             self.stream = None
         self.telemetry["running"] = False
+
+    def switch_input(self, name):
+        self.cfg["input_device"] = name
+        self.save_config()
+        self.stop()
+        return self._open_stream()
 
 
 def _fatal(title, msg):
