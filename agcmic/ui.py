@@ -32,8 +32,14 @@ def run_ui(app, start_minimized=False):
     src_frame.pack(fill="x", padx=14, pady=(6, 0))
     ttk.Label(src_frame, text="输入源", width=8).pack(side="left")
     var_src = tk.StringVar(value=(app.devices.get("input_name", "") if app.devices else app.cfg.get("input_device", "")))
-    combo = ttk.Combobox(src_frame, textvariable=var_src, values=list_capture_names(), state="readonly", width=36)
+    combo = ttk.Combobox(src_frame, textvariable=var_src, values=list_capture_names(), state="readonly", width=34)
     combo.pack(side="left", fill="x", expand=True)
+    ttk.Button(src_frame, text="刷新设备", width=9, command=refresh_devices).pack(side="left", padx=6)
+
+    def refresh_devices():
+        combo["values"] = list_capture_names()
+        if app.devices and app.devices.get("input_name"):
+            var_src.set(app.devices["input_name"])
 
     def on_src(_):
         name = var_src.get()
@@ -221,6 +227,8 @@ def run_ui(app, start_minimized=False):
                 var_dev.set("输入: %s\n输出: %s" % (app.devices.get("input_name", ""), app.devices.get("output_name", "")))
             if t["error"]:
                 var_status.set("音频错误: " + t["error"][:60])
+            elif t.get("input_missing"):
+                var_status.set("未找到可用麦克风，请插入后点『刷新设备』并选择输入源")
             else:
                 var_status.set("运行中 · 强度 %d%%" % int(app.cfg.get("strength", 50)))
             delay = 60

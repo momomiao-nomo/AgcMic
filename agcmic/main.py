@@ -69,6 +69,7 @@ class AgcMicApp:
             "running": False, "input_db": -60.0, "output_db": -60.0,
             "gain_db": 0.0, "clipping": False, "speech": False,
             "voip": "未启动", "broadcast": "未检测", "error": "",
+            "input_missing": False,
         }
         self._lock = threading.Lock()
         self._stop_evt = threading.Event()
@@ -136,6 +137,15 @@ class AgcMicApp:
         for ep in mm_endpoints(0):
             if ep["name"].lower() == self.devices["output_name"].lower():
                 set_endpoint_volume(ep["id"], 1.0, True)
+        if self.devices.get("input_missing"):
+            self.telemetry["running"] = False
+            self.telemetry["input_missing"] = True
+            self.telemetry["voip"] = "未连接输入设备"
+            self._stop_evt.clear()
+            if self._broadcast_thread is None or not self._broadcast_thread.is_alive():
+                self._broadcast_thread = threading.Thread(target=self._broadcast_loop, daemon=True)
+                self._broadcast_thread.start()
+            return self.devices
         self.stream = sd.Stream(
             device=(self.devices["input_index"], self.devices["output_index"]),
             channels=(1, 2),
@@ -147,6 +157,7 @@ class AgcMicApp:
         )
         self.stream.start()
         self.telemetry["running"] = True
+        self.telemetry["input_missing"] = False
         self.telemetry["voip"] = self.devices["capture_name"]
         self._stop_evt.clear()
         self._broadcast_thread = threading.Thread(target=self._broadcast_loop, daemon=True)

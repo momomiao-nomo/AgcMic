@@ -147,6 +147,13 @@ def find_devices(cfg):
             if d["max_input_channels"] > 0 and hint.lower() in d["name"].lower():
                 physical = d
                 break
+    if physical is None:
+        virtual = ["virtual audio cable", "nvidia broadcast", "voicemeeter", "cable",
+                   "uu远程", "avsoft", "steam streaming", "vb-audio"]
+        for d in devs:
+            if d["max_input_channels"] > 0 and not any(v in d["name"].lower() for v in virtual):
+                physical = d
+                break
 
     render = None
     capture = None
@@ -160,9 +167,8 @@ def find_devices(cfg):
         if render and capture:
             break
 
-    if physical is None or render is None or capture is None:
+    if render is None or capture is None:
         missing = []
-        if physical is None: missing.append("输入设备(" + hint + "，请确认麦克风已连接)")
         if render is None: missing.append("虚拟线缆播放端")
         if capture is None: missing.append("虚拟线缆录制端")
         raise RuntimeError("缺少设备: " + ", ".join(missing))
@@ -175,9 +181,10 @@ def find_devices(cfg):
             cap_guid = ep["id"]
             best = len(nm)
     return {
-        "input_index": physical["index"],
+        "input_index": physical["index"] if physical else None,
         "output_index": render["index"],
-        "input_name": physical["name"],
+        "input_name": physical["name"] if physical else None,
+        "input_missing": physical is None,
         "output_name": render["name"],
         "capture_name": capture["name"],
         "capture_guid": cap_guid,
