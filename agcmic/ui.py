@@ -68,13 +68,6 @@ def run_ui(app, start_minimized=False):
 
     scale.configure(command=on_strength)
 
-    mode_frame = ttk.Frame(root)
-    mode_frame.pack(fill="x", padx=14, pady=(6, 0))
-    ttk.Label(mode_frame, text="增益模式", font=("Microsoft YaHei UI", 10)).pack(anchor="w")
-    var_mode = tk.StringVar(value=app.cfg.get("gain_mode", "auto"))
-    ttk.Radiobutton(mode_frame, text="自动", variable=var_mode, value="auto", command=on_mode).pack(side="left", padx=(0, 8))
-    ttk.Radiobutton(mode_frame, text="手动固定增益", variable=var_mode, value="manual", command=on_mode).pack(side="left")
-
     var_manual = tk.DoubleVar(value=float(app.cfg.get("manual_gain_db", 0.0)))
     manual_label = tk.StringVar(value="手动增益: %+.1f dB" % var_manual.get())
     ttk.Label(root, textvariable=manual_label, foreground="#555").pack(anchor="e", padx=14)
@@ -97,6 +90,13 @@ def run_ui(app, start_minimized=False):
         else:
             scale.state(["!disabled"])
             manual_scale.state(["disabled"])
+
+    mode_frame = ttk.Frame(root)
+    mode_frame.pack(fill="x", padx=14, pady=(6, 0))
+    ttk.Label(mode_frame, text="增益模式", font=("Microsoft YaHei UI", 10)).pack(anchor="w")
+    var_mode = tk.StringVar(value=app.cfg.get("gain_mode", "auto"))
+    ttk.Radiobutton(mode_frame, text="自动", variable=var_mode, value="auto", command=on_mode).pack(side="left", padx=(0, 8))
+    ttk.Radiobutton(mode_frame, text="手动固定增益", variable=var_mode, value="manual", command=on_mode).pack(side="left")
 
     if app.cfg.get("gain_mode", "auto") == "manual":
         scale.state(["disabled"])
