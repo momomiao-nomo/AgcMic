@@ -166,25 +166,25 @@ class AgcProcessor:
                 self.sr,
                 frame=int(cfg.get("denoise_frame", 256)),
                 hop=int(cfg.get("denoise_hop", 64)),
-                floor_db=float(cfg.get("denoise_floor_db", -18.0)),
-                over_sub=float(cfg.get("denoise_over_sub", 1.2)),
-                quiet_db=float(cfg.get("denoise_quiet_db", -50.0)),
+                floor_db=float(cfg.get("denoise_floor_db", -12.0)),
+                over_sub=float(cfg.get("denoise_over_sub", 1.0)),
+                quiet_db=float(cfg.get("denoise_quiet_db", -55.0)),
             )
-        self.target_db = -18.0 + 4.0 * s
-        self.max_boost = 12.0 + 12.0 * s
-        self.max_cut = 9.0 + 6.0 * s
-        self.deadband = 2.0 - 1.0 * s
+        self.target_db = -20.0 + 2.0 * s
+        self.max_boost = 10.0 + 10.0 * s
+        self.max_cut = 6.0 + 3.0 * s
+        self.deadband = 2.5 - 1.0 * s
         self.agc_attack = 0.020 - 0.012 * s
-        self.agc_release = 0.300 - 0.180 * s
+        self.agc_release = 0.350 - 0.150 * s
         self.comp_threshold = -20.0
         self.comp_ratio = 2.0 + 2.0 * s
         self.comp_knee = 6.0
         self.comp_attack = 0.005
         self.comp_release = 0.120
-        self.gate_open_db = float(cfg.get("gate_open_db", -60.0))
-        self.gate_close_db = float(cfg.get("gate_close_db", -65.0))
+        self.gate_open_db = float(cfg.get("gate_open_db", -58.0))
+        self.gate_close_db = float(cfg.get("gate_close_db", -62.0))
         self.gate_hold = 0.25
-        self.gate_floor = float(cfg.get("gate_floor", 0.2))
+        self.gate_floor = float(cfg.get("gate_floor", 0.5))
         self.gate_attack = 0.006
         self.gate_release = 0.15
         self.peak_open_db = float(cfg.get("peak_open_db", -42.0))
