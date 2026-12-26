@@ -8,7 +8,6 @@ import sounddevice as sd
 
 from dsp import AgcProcessor
 from audio import find_devices, mm_endpoints, set_endpoint_volume
-from broadcast import ensure_broadcast
 
 PRESETS = {
     "chat": {"strength": 50, "enable_hpf": True, "enable_compressor": True},
@@ -68,13 +67,10 @@ class AgcMicApp:
         self.telemetry = {
             "running": False, "input_db": -60.0, "output_db": -60.0,
             "gain_db": 0.0, "clipping": False, "speech": False,
-            "voip": "未启动", "broadcast": "未检测", "error": "",
+            "voip": "未启动", "error": "",
             "input_missing": False,
         }
         self._lock = threading.Lock()
-        self._stop_evt = threading.Event()
-        self._broadcast_thread = None
-        self.status = {}
 
     def save_config(self):
         os.makedirs(os.path.dirname(os.path.abspath(self.config_path)), exist_ok=True)
@@ -108,24 +104,6 @@ class AgcMicApp:
             with self._lock:
                 self.telemetry["error"] = str(e)
 
-    def _broadcast_loop(self):
-        while not self._stop_evt.is_set():
-            if self.cfg.get("auto_configure_broadcast", True) and self.devices.get("capture_guid"):
-                try:
-                    st = ensure_broadcast(self.devices["capture_guid"])
-                    if st["available"]:
-                        msg = "已就绪"
-                        if st["input_switched"]:
-                            msg += " / 已切输入"
-                        if st["effects_enabled"]:
-                            msg += " / 已开降噪"
-                        self.telemetry["broadcast"] = msg
-                    else:
-                        self.telemetry["broadcast"] = "Broadcast 未运行"
-                except Exception as e:
-                    self.telemetry["broadcast"] = "配置异常: " + str(e)[:40]
-            self._stop_evt.wait(float(self.cfg.get("broadcast_check_interval", 5.0)))
-
     def start(self):
         return self._open_stream()
 
@@ -141,10 +119,6 @@ class AgcMicApp:
             self.telemetry["running"] = False
             self.telemetry["input_missing"] = True
             self.telemetry["voip"] = "未连接输入设备"
-            self._stop_evt.clear()
-            if self._broadcast_thread is None or not self._broadcast_thread.is_alive():
-                self._broadcast_thread = threading.Thread(target=self._broadcast_loop, daemon=True)
-                self._broadcast_thread.start()
             return self.devices
         self.stream = sd.Stream(
             device=(self.devices["input_index"], self.devices["output_index"]),
@@ -159,13 +133,9 @@ class AgcMicApp:
         self.telemetry["running"] = True
         self.telemetry["input_missing"] = False
         self.telemetry["voip"] = self.devices["capture_name"]
-        self._stop_evt.clear()
-        self._broadcast_thread = threading.Thread(target=self._broadcast_loop, daemon=True)
-        self._broadcast_thread.start()
         return self.devices
 
     def stop(self):
-        self._stop_evt.set()
         if self.stream is not None:
             try:
                 self.stream.stop()

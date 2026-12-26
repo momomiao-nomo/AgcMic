@@ -149,9 +149,6 @@ def run_ui(app, start_minimized=False):
     ttk.Checkbutton(opt_row, text="频谱降噪", variable=var_spec,
                     command=lambda: app.update(enable_spectral_denoise=bool(var_spec.get()))).pack(side="left", padx=12)
 
-    var_bc = tk.StringVar(value="Broadcast: 未检测")
-    ttk.Label(root, textvariable=var_bc, foreground="#666", font=("Microsoft YaHei UI", 9)).pack(anchor="w", padx=14)
-
     var_dev = tk.StringVar(value="")
     ttk.Label(root, textvariable=var_dev, foreground="#888", font=("Microsoft YaHei UI", 8), wraplength=440).pack(anchor="w", padx=14, pady=(2, 6))
 
@@ -159,7 +156,6 @@ def run_ui(app, start_minimized=False):
     btn_row.pack(fill="x", padx=14, pady=6)
     var_btn = tk.StringVar(value="暂停")
     ttk.Button(btn_row, textvariable=var_btn, command=lambda: toggle()).pack(side="left")
-    ttk.Button(btn_row, text="重新配置 Broadcast", command=lambda: app.update(auto_configure_broadcast=True)).pack(side="left", padx=8)
     ttk.Button(btn_row, text="退出", command=lambda: do_exit()).pack(side="right")
 
     def toggle():
@@ -221,7 +217,6 @@ def run_ui(app, start_minimized=False):
             v_out.set("%.1f dB" % t["output_db"])
             var_gain.set("当前增益: %+.1f dB" % t["gain_db"])
             var_clip.set("削波!" if t["clipping"] else "")
-            var_bc.set("Broadcast: " + str(t["broadcast"]))
             if app.devices and var_src.get() != app.devices.get("input_name", ""):
                 var_src.set(app.devices["input_name"])
             if app.devices:

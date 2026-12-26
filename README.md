@@ -31,8 +31,8 @@ NVIDIA Broadcast（输入选 Line 1，降噪 + 回声消除）
 - 频谱降噪：适合处理 AI 降噪不擅长的残余底噪，同时基本不损伤人声
 - 压缩 + 限幅：保证再大声也不爆音
 - 控制面板：输入/输出电平条、当前增益 dB、削波灯、预设（聊天/游戏/录音/关闭 AGC）、旁路对比、去电流声与频谱降噪开关
-- 自动配置 NVIDIA Broadcast：启动后每 5 秒检查并把 Broadcast 输入切到虚拟线缆、确保降噪/回声消除开启、确保虚拟麦克风未静音且音量为 100%
-- 按硬件名称自动识别 USB 麦克风与虚拟线缆设备
+- 手动配置 NVIDIA Broadcast（本程序不再改动任何 Broadcast 设置）：在 Broadcast 里把麦克风输入选为 `Line 1 (Virtual Audio Cable)` 并自行开启降噪/回声消除
+- 按硬件名称自动识别 USB 麦克风与虚拟线缆设备，支持输入源下拉切换
 - 后台常驻：点窗口关闭按钮只是收进系统托盘（右键托盘图标：显示主界面 / 暂停继续 / 退出），支持单实例（重复启动会唤出已有窗口）
 - 开机自启：启动文件夹快捷方式带 `--minimized`，开机直接后台启动到托盘
 - 低占用：静音/无输入时走快速路径（CPU 接近 0）；处理时进程优先级设为低于正常，实测持续语音约占单核 6–10%、内存约 70MB
@@ -43,7 +43,6 @@ NVIDIA Broadcast（输入选 Line 1，降噪 + 回声消除）
   - `main.py` 入口、音频流、Broadcast 自动配置守护
   - `dsp.py` DSP：高通、陷波、频谱降噪、AGC、压缩、限幅
   - `audio.py` WASAPI 设备发现、端点音量/静音（ctypes COM）
-  - `broadcast.py` NVIDIA Broadcast 本地 MCP 网关客户端
   - `ui.py` Tkinter 控制面板
   - `config.json` 默认配置
 - `installer/setup_launcher.py` 一键安装器（卸载 VB-Audio、安装 VAC、部署主程序、快捷方式、开机自启）
@@ -85,12 +84,11 @@ python -m PyInstaller --noconfirm --onefile --console --name AgcMic_Setup \
 | `enable_hum_filter` / `hum_base_hz` / `hum_notch_q` / `hum_notch_count` | true / 50 / 25 / 8 | 工频陷波组（60Hz 电网改 `hum_base_hz: 60`） |
 | `enable_spectral_denoise` / `denoise_floor_db` / `denoise_over_sub` / `denoise_quiet_db` | true / -18 / 1.2 / -50 | 频谱降噪参数 |
 | `enable_gate` / `gate_open_db` / `gate_close_db` | true / -55 / -60 | 人声门限 |
-| `auto_configure_broadcast` / `broadcast_check_interval` | true / 5.0 | 自动配置 Broadcast |
 | `input_device_hint` | `15- USB Audio Device` | 物理麦克风匹配关键字 |
 | `virtual_cable_preference` | `["Line 1 (Virtual Audio Cable)", "CABLE "]` | 虚拟线缆匹配顺序 |
 
 ## 已知说明
 
-- 需要 NVIDIA Broadcast 的本地 MCP 网关（默认 `http://127.0.0.1:18100/gateway`，Broadcast 2.3+ 自带）
+- 本程序不自动修改 NVIDIA Broadcast 设置，请在 Broadcast 里手动选择 `Line 1 (Virtual Audio Cable)` 作为麦克风输入
 - 只对 50Hz 电网有效；60Hz 地区请把 `hum_base_hz` 改为 60
 - 音频链路会引入约 20–40ms 延迟
