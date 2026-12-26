@@ -121,6 +121,9 @@ class AgcProcessor:
         self.filters = []
         self.spectral = None
         self._idle = True
+        self.noise_floor_db = -90.0
+        self._comfort = None
+        self._comfort_pos = 0
         self.apply_config(cfg)
 
     def _build_filters(self):
@@ -159,8 +162,8 @@ class AgcProcessor:
         if self.enable_spectral:
             self.spectral = SpectralGate(
                 self.sr,
-                frame=int(cfg.get("denoise_frame", 512)),
-                hop=int(cfg.get("denoise_hop", 128)),
+                frame=int(cfg.get("denoise_frame", 256)),
+                hop=int(cfg.get("denoise_hop", 64)),
                 floor_db=float(cfg.get("denoise_floor_db", -18.0)),
                 over_sub=float(cfg.get("denoise_over_sub", 1.2)),
                 quiet_db=float(cfg.get("denoise_quiet_db", -50.0)),
@@ -176,9 +179,13 @@ class AgcProcessor:
         self.comp_knee = 6.0
         self.comp_attack = 0.005
         self.comp_release = 0.120
-        self.gate_open_db = float(cfg.get("gate_open_db", -55.0))
-        self.gate_close_db = float(cfg.get("gate_close_db", -60.0))
+        self.gate_open_db = float(cfg.get("gate_open_db", -60.0))
+        self.gate_close_db = float(cfg.get("gate_close_db", -65.0))
         self.gate_hold = 0.25
+        self.gate_floor = float(cfg.get("gate_floor", 0.2))
+        self.gate_attack = 0.006
+        self.gate_release = 0.15
+        self.peak_open_db = float(cfg.get("peak_open_db", -42.0))
         self._build_filters()
 
     def process(self, x):
@@ -192,23 +199,23 @@ class AgcProcessor:
             self.last_input_db = _db(np.sqrt(np.mean(data * data)))
             self.last_output_db = self.last_input_db
             return data
-        if float(np.max(np.abs(data))) < 2e-5:
-            if not self._idle:
-                self._idle = True
-                for bank in self.filters:
-                    bank.z1 = [0.0] * len(bank.coeffs)
-                    bank.z2 = [0.0] * len(bank.coeffs)
-                if self.spectral is not None:
-                    self.spectral.in_buf = np.zeros(0, dtype=np.float32)
-                    self.spectral.out_fifo = np.zeros(0, dtype=np.float32)
-                    self.spectral.ola[:] = 0.0
+        raw_peak = float(np.max(np.abs(data)))
+        if raw_peak < 2e-5:
+            self._idle = True
             self.speech = False
             self.hold = 0.0
-            self.gate_env += (0.06 - self.gate_env) * 0.25
+            self.gate_env += (self.gate_floor - self.gate_env) * 0.25
             self.clipping = False
             self.last_input_db = _db(np.sqrt(np.mean(data * data)))
-            self.last_output_db = -120.0
-            return np.zeros(n, dtype=np.float32)
+            self.last_output_db = -66.0
+            if self._comfort is None:
+                buf = np.random.default_rng(7).standard_normal(max(48000, n)).astype(np.float32)
+                self._comfort = buf * 0.0005
+            if self._comfort_pos + n > self._comfort.size:
+                self._comfort_pos = 0
+            out = self._comfort[self._comfort_pos:self._comfort_pos + n].copy()
+            self._comfort_pos += n
+            return out
         self._idle = False
         block_sec = n / self.sr
 
@@ -222,7 +229,13 @@ class AgcProcessor:
 
         y_clean = self.spectral.process(y) if self.spectral is not None else y
 
-        if in_db > self.gate_open_db:
+        if in_db < self.noise_floor_db:
+            self.noise_floor_db = in_db
+        else:
+            self.noise_floor_db = min(self.gate_open_db, self.noise_floor_db + 0.6 * block_sec)
+        open_thr = max(self.gate_open_db, self.noise_floor_db + 6.0)
+        raw_peak_db = _db(raw_peak)
+        if in_db > open_thr or raw_peak_db > self.peak_open_db:
             self.speech = True
             self.hold = self.gate_hold
         elif self.hold > 0.0:
@@ -264,8 +277,12 @@ class AgcProcessor:
             out = out * (10.0 ** (-max(0.0, gr) / 20.0))
 
         if self.enable_gate:
-            gate_target = 1.0 if self.speech else 0.06
-            gate_tc = 0.060 if self.speech else 0.120
+            if self.speech:
+                gate_target = 1.0
+                gate_tc = self.gate_attack
+            else:
+                gate_target = self.gate_floor
+                gate_tc = self.gate_release
             gate_alpha = 1.0 - math.exp(-block_sec / gate_tc)
             self.gate_env += (gate_target - self.gate_env) * gate_alpha
             out = out * self.gate_env

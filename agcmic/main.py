@@ -39,6 +39,24 @@ def _log_error(text):
         pass
 
 
+def _memory_trim_loop(stop_evt):
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        psapi = ctypes.windll.psapi
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        psapi.EmptyWorkingSet.argtypes = [ctypes.c_void_p]
+        psapi.EmptyWorkingSet.restype = ctypes.c_int
+    except Exception:
+        return
+    while not stop_evt.is_set():
+        stop_evt.wait(20.0)
+        try:
+            psapi.EmptyWorkingSet(kernel32.GetCurrentProcess())
+        except Exception:
+            pass
+
+
 class AgcMicApp:
     def __init__(self, config_path=None):
         self.config_path = config_path or default_config_path()
@@ -183,6 +201,7 @@ def main():
         pass
     try:
         app = AgcMicApp(args.config)
+        threading.Thread(target=_memory_trim_loop, args=(threading.Event(),), daemon=True).start()
         if args.check:
             print(json.dumps(find_devices(app.cfg), ensure_ascii=False, indent=2))
             return
